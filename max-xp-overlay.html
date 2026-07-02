@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Max XP Challenge Overlay</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --panel:rgba(12,15,12,0.86);
+    --hairline:rgba(150,165,150,0.18);
+    --cyan:#4fd8d1;
+    --cyan-dim:rgba(79,216,209,0.35);
+    --amber:#e8a33d;
+    --amber-dim:rgba(232,163,61,0.35);
+    --text:#e7ede6;
+    --text-dim:#8a9184;
+    --danger:#e0554a;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0; user-select:none;}
+
+  html, body{
+    background:transparent;   /* IMPORTANT: keeps OBS Browser Source see-through */
+    width:100%; height:100%;
+  }
+
+  body{
+    font-family:'Rajdhani', sans-serif;
+    display:flex;
+    align-items:flex-end;
+    justify-content:flex-start;
+    padding:24px;
+  }
+
+  .hud{
+    position:relative;
+    width:392px;
+    background:var(--panel);
+    backdrop-filter:blur(6px);
+    border:1px solid var(--hairline);
+    clip-path:polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
+    box-shadow:0 8px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.03);
+  }
+
+  .hud::before{
+    content:"";
+    position:absolute; top:0; left:0; right:52px; height:2px;
+    background:linear-gradient(90deg, var(--cyan) 0%, var(--cyan-dim) 70%, transparent 100%);
+  }
+
+  .hud-top{
+    display:flex; align-items:center;
+    padding:10px 16px 8px 16px;
+    border-bottom:1px solid var(--hairline);
+  }
+
+  .hud-title{ display:flex; align-items:center; gap:8px; }
+  .hud-title .dot{
+    width:6px; height:6px; border-radius:50%;
+    background:var(--cyan);
+    box-shadow:0 0 6px 1px var(--cyan-dim);
+    animation:pulse 2.2s ease-in-out infinite;
+  }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.35;} }
+  .hud-title span{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px; letter-spacing:0.16em;
+    color:var(--text-dim); text-transform:uppercase;
+  }
+
+  .map-row{ padding:14px 16px 12px 16px; }
+  .map-row-top{
+    display:flex; align-items:baseline; justify-content:space-between;
+    margin-bottom:8px;
+  }
+  .map-label{
+    font-size:12px; letter-spacing:0.14em; color:var(--text-dim);
+    text-transform:uppercase; font-weight:600;
+  }
+  .map-count{
+    font-family:'JetBrains Mono', monospace;
+    font-size:15px; font-weight:700; color:var(--text);
+  }
+  .map-count small{ color:var(--text-dim); font-weight:400; font-size:12px; }
+
+  .track{ display:flex; gap:3px; }
+  .seg{
+    flex:1; height:9px;
+    background:rgba(255,255,255,0.06);
+    clip-path:polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
+    cursor:pointer;
+  }
+  .seg.done{ background:var(--cyan); box-shadow:0 0 6px 0 var(--cyan-dim); }
+  .seg.current{
+    background:var(--amber);
+    box-shadow:0 0 8px 1px var(--amber-dim);
+    animation:tickpulse 1.4s ease-in-out infinite;
+  }
+  @keyframes tickpulse{ 0%,100%{opacity:1;} 50%{opacity:0.5;} }
+
+  .stats{ display:grid; grid-template-columns:1fr 1fr 1fr; }
+  .stat{
+    padding:12px 14px 14px 14px;
+    border-right:1px solid var(--hairline);
+    border-top:1px solid var(--hairline);
+    cursor:pointer;
+  }
+  .stat:last-child{ border-right:none; }
+
+  .stat-head{ display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+  .stat-head svg{ width:13px; height:13px; opacity:0.75; }
+  .stat-label{
+    font-family:'JetBrains Mono', monospace;
+    font-size:9px; letter-spacing:0.04em; color:var(--text-dim);
+    text-transform:uppercase; white-space:nowrap;
+  }
+  .stat-value{
+    font-size:26px; font-weight:700; line-height:1;
+    color:var(--text); letter-spacing:0.01em;
+  }
+  .stat.danger .stat-value{ color:var(--danger); }
+  .stat.gold .stat-value{ color:var(--amber); }
+
+  /* only visible in interact mode, gives feedback that a click landed */
+  .flash{ animation:flash 0.25s ease-out; }
+  @keyframes flash{ 0%{ filter:brightness(1.8); } 100%{ filter:brightness(1); } }
+</style>
+</head>
+<body>
+
+  <div class="hud" id="hud">
+    <div class="hud-top">
+      <div class="hud-title">
+        <div class="dot"></div>
+        <span>Max XP Challenge</span>
+      </div>
+    </div>
+
+    <div class="map-row">
+      <div class="map-row-top">
+        <div class="map-label">Map</div>
+        <div class="map-count"><span id="mapCount">05</span> <small>/ 17</small></div>
+      </div>
+      <div class="track" id="track"></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat danger" id="statBoss" oncontextmenu="return false;">
+        <div class="stat-head">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#e0554a" stroke-width="2"><path d="M12 2 L14.5 9 L22 9.5 L16 14.5 L18 22 L12 17.5 L6 22 L8 14.5 L2 9.5 L9.5 9 Z"/></svg>
+          <div class="stat-label">Boss Kills</div>
+        </div>
+        <div class="stat-value" id="bossVal">05</div>
+      </div>
+      <div class="stat" id="statPmc" oncontextmenu="return false;">
+        <div class="stat-head">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#e7ede6" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+          <div class="stat-label">PMC Kills</div>
+        </div>
+        <div class="stat-value" id="pmcVal">06</div>
+      </div>
+      <div class="stat gold" id="statCoins" oncontextmenu="return false;">
+        <div class="stat-head">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#e8a33d" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 9.5h4.5a2 2 0 0 1 0 4H10a2 2 0 0 0 0 4h4.5"/></svg>
+          <div class="stat-label">Tarcoins</div>
+        </div>
+        <div class="stat-value" id="coinsVal">08</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  /*
+    STATE — lives in memory only, for as long as this Browser Source stays
+    loaded. OBS does not reload a browser source unless you tell it to, so
+    this persists for the whole stream. Refreshing the source resets it.
+
+    HOW TO UPDATE LIVE:
+      - In OBS, right-click the source > "Interact" to enable clicks.
+      - Left-click a stat box  = +1
+      - Right-click a stat box = -1
+      - Left-click a map segment = jump current map to that number
+      - Turn "Interact" back off (or just click elsewhere) once you're done —
+        clicks don't do anything when Interact is off, so it's safe to leave
+        the source as a normal display the rest of the time.
+  */
+
+  const state = { map: 1, totalMaps: 17, boss: 0, pmc: 0, coins: 0 };
+
+  const pad2 = n => String(n).padStart(2, '0');
+
+  function render(){
+    document.getElementById('mapCount').textContent = pad2(state.map);
+    document.getElementById('bossVal').textContent = pad2(state.boss);
+    document.getElementById('pmcVal').textContent = pad2(state.pmc);
+    document.getElementById('coinsVal').textContent = pad2(state.coins);
+
+    const track = document.getElementById('track');
+    track.innerHTML = '';
+    for(let i = 1; i <= state.totalMaps; i++){
+      const seg = document.createElement('div');
+      seg.className = 'seg' + (i < state.map ? ' done' : (i === state.map ? ' current' : ''));
+      seg.dataset.index = i;
+      seg.addEventListener('click', () => { state.map = i; render(); });
+      track.appendChild(seg);
+    }
+  }
+
+  function bump(key, delta, min, max){
+    return (e) => {
+      state[key] = Math.max(min, Math.min(max, state[key] + delta));
+      render();
+      const el = e.currentTarget;
+      el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    };
+  }
+
+  document.getElementById('statBoss').addEventListener('click', bump('boss', 1, 0, 999));
+  document.getElementById('statBoss').addEventListener('contextmenu', bump('boss', -1, 0, 999));
+  document.getElementById('statPmc').addEventListener('click', bump('pmc', 1, 0, 999));
+  document.getElementById('statPmc').addEventListener('contextmenu', bump('pmc', -1, 0, 999));
+  document.getElementById('statCoins').addEventListener('click', bump('coins', 1, 0, 999));
+  document.getElementById('statCoins').addEventListener('contextmenu', bump('coins', -1, 0, 999));
+
+  render();
+</script>
+</body>
+</html>

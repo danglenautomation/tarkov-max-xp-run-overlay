@@ -2,6 +2,9 @@
 
 A lightweight OBS overlay for tracking the Max XP challenge: current map, boss kills, PMC kills, and Tarcoins collected.
 
+<img width="1259" height="606" alt="image" src="https://github.com/user-attachments/assets/16b872fa-ed80-450d-8c94-9383af12de41" />
+
+
 ## Setup (OBS)
 
 1. In OBS, add a new **Browser Source**.
